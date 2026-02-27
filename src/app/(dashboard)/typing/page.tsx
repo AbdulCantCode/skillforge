@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { getRandomTypingText } from "@/lib/questions";
+import { getLargeTypingText } from "@/lib/questions";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { RefreshCw, RotateCcw, Clock } from "lucide-react";
 
@@ -22,13 +22,28 @@ export default function TypingPage() {
     const [wpmHistory, setWpmHistory] = useState<{ time: number; wpm: number }[]>([]);
     const [historyData, setHistoryData] = useState<{ wpm: number; date: string }[]>([]);
     const [xpEarned, setXpEarned] = useState(0);
+    const [insights, setInsights] = useState("");
+    const [analyzing, setAnalyzing] = useState(false);
+    const [replenishing, setReplenishing] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const timeLeftRef = useRef(duration);
+    const typedRef = useRef("");
     const startTime = useRef<number>(0);
     const timerRef = useRef<NodeJS.Timeout>();
     const wpmInterval = useRef<NodeJS.Timeout>();
 
+    useEffect(() => {
+        timeLeftRef.current = timeLeft;
+    }, [timeLeft]);
+
+    useEffect(() => {
+        typedRef.current = typed;
+    }, [typed]);
+
     const loadText = useCallback(() => {
-        const t = getRandomTypingText(mode, difficulty);
+        // Higher target length for longer tests
+        const targetWords = duration >= 60 ? 200 : 100;
+        const t = getLargeTypingText(mode, difficulty, targetWords);
         setText(t.text);
         setTyped("");
         setStarted(false);
@@ -37,6 +52,7 @@ export default function TypingPage() {
         setLiveWpm(0);
         setAccuracy(100);
         setWpmHistory([]);
+        setInsights("");
         clearInterval(timerRef.current);
         clearInterval(wpmInterval.current);
         setTimeout(() => inputRef.current?.focus(), 50);
@@ -44,40 +60,86 @@ export default function TypingPage() {
 
     useEffect(() => { loadText(); }, [loadText]);
 
+    const replenishText = async () => {
+        if (replenishing) return;
+        setReplenishing(true);
+        try {
+            const res = await fetch("/api/ai/helper", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    messages: [],
+                    userMessage: `Generate a new single paragraph (approx 40 words) for a typing test in "${mode}" mode with "${difficulty}" difficulty. Return ONLY the plain text paragraph, no introduction or quotes.`
+                }),
+            });
+            const data = await res.json();
+            if (data.response) {
+                const newPara = data.response.replace(/^["']|["']$/g, "").trim();
+                setText(prev => prev + " " + newPara);
+            }
+        } catch { /* silent */ }
+        setReplenishing(false);
+    };
+
     const calcWpm = useCallback((typedText: string) => {
-        const elapsed = (Date.now() - startTime.current) / 60000;
-        if (elapsed === 0) return 0;
-        const words = typedText.trim().split(/\s+/).length;
-        return Math.round(words / elapsed);
+        const elapsedMinutes = (Date.now() - startTime.current) / 60000;
+        if (elapsedMinutes <= 0) return 0;
+        // Standard WPM: (characters / 5) / minutes
+        const standardWords = typedText.length / 5;
+        return Math.round(standardWords / elapsedMinutes);
     }, []);
 
     const calcAccuracy = (typedText: string, targetText: string) => {
         if (!typedText) return 100;
-        let correct = 0;
-        for (let i = 0; i < typedText.length; i++) {
-            if (typedText[i] === targetText[i]) correct++;
+        let errors = 0;
+        const len = typedText.length;
+        for (let i = 0; i < len; i++) {
+            if (typedText[i] !== targetText[i]) errors++;
         }
-        return Math.round((correct / typedText.length) * 100);
+        const acc = ((len - errors) / len) * 100;
+        return Math.round(acc);
     };
 
-    const finish = useCallback(async (finalTyped: string, elapsed: number) => {
+    const fetchInsights = async (finalWpm: number, finalAcc: number, mode: string) => {
+        setAnalyzing(true);
+        try {
+            const res = await fetch("/api/ai/helper", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    message: `I just finished a typing test. Mode: ${mode}, WPM: ${finalWpm}, Accuracy: ${finalAcc}%. Give me a very short (2 sentence) professional insight on my performance and how to improve. Start with "Skill Insight:"`
+                }),
+            });
+            const data = await res.json();
+            setInsights(data.response || "");
+        } catch { /* silent */ }
+        setAnalyzing(false);
+    };
+
+    const finish = useCallback(async (finalTyped: string, totalSeconds: number) => {
         clearInterval(timerRef.current);
         clearInterval(wpmInterval.current);
-        const correct = Array.from(finalTyped).filter((c, i) => c === text[i]).length;
-        const acc = finalTyped.length > 0 ? Math.round((correct / finalTyped.length) * 100) : 0;
-        const words = finalTyped.trim().split(/\s+/).length;
-        const finalWpm = Math.round(words / (elapsed / 60));
+
+        const acc = calcAccuracy(finalTyped, text);
+        // Standard WPM at finish
+        const finalWpm = Math.round((finalTyped.length / 5) / (totalSeconds / 60));
+
         setWpm(finalWpm);
         setAccuracy(acc);
         setFinished(true);
+
+        // Trigger AI Insights
+        fetchInsights(finalWpm, acc, mode);
+
         try {
             const r = await fetch("/api/typing/save", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ wpm: finalWpm, accuracy: acc, duration: elapsed, mode }),
+                body: JSON.stringify({ wpm: finalWpm, accuracy: acc, duration: totalSeconds, mode }),
             });
             const d = await r.json();
             if (d.xp) setXpEarned(d.xp);
         } catch { /* silent */ }
+
         try {
             const r2 = await fetch("/api/progress");
             const d2 = await r2.json();
@@ -92,16 +154,26 @@ export default function TypingPage() {
             startTime.current = Date.now();
             timerRef.current = setInterval(() => {
                 setTimeLeft(t => {
-                    if (t <= 1) { finish(val, duration); return 0; }
+                    if (t <= 1) {
+                        // Force finish on timeout
+                        finish(typedRef.current, duration);
+                        return 0;
+                    }
                     return t - 1;
                 });
             }, 1000);
             wpmInterval.current = setInterval(() => {
-                setLiveWpm(calcWpm(typed));
-                setWpmHistory(prev => [...prev, { time: duration - timeLeft, wpm: calcWpm(typed) }]);
+                setWpmHistory(prev => [...prev, { time: duration - timeLeftRef.current, wpm: calcWpm(typedRef.current) }]);
             }, 2000);
         }
-        if (val.length >= text.length) { finish(val, (Date.now() - startTime.current) / 1000); return; }
+
+        if (timeLeft <= 0) return;
+
+        // Infinite replenishment: get more text when 100 chars from end (was 50)
+        if (text.length - val.length < 100) {
+            replenishText();
+        }
+
         setTyped(val);
         setAccuracy(calcAccuracy(val, text));
         setLiveWpm(calcWpm(val));
@@ -116,11 +188,37 @@ export default function TypingPage() {
 
     if (finished) return (
         <div className="max-w-2xl space-y-6">
-            <div className="card-static p-8 rounded-xl text-center">
-                <div className="text-7xl font-black gradient-text mb-2" style={{ fontFamily: "Inter, sans-serif" }}>{wpm}</div>
-                <div className="text-lg mb-1" style={{ color: "var(--text-secondary)" }}>WPM</div>
-                <div className="text-2xl font-bold mb-4">{accuracy}% accuracy</div>
-                {xpEarned > 0 && <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold mb-4" style={{ background: "rgba(16,245,135,0.15)", color: "var(--accent-green)" }}>+{xpEarned} XP earned!</div>}
+            <div className="card-static p-8 rounded-xl text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-[var(--accent-cyan)] to-[var(--accent-purple)]" />
+                <div className="text-7xl font-black gradient-text mb-2 animate-pulse-slow" style={{ fontFamily: "Inter, sans-serif" }}>{wpm}</div>
+                <div className="text-sm font-bold tracking-[0.3em] uppercase opacity-50 mb-1" style={{ color: "var(--text-secondary)" }}>Words Per Minute</div>
+                <div className="text-2xl font-black mb-4 text-[var(--text-primary)]">{accuracy}% accuracy</div>
+
+                <div className="flex flex-col items-center gap-3">
+                    {xpEarned > 0 && (
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl text-sm font-bold shadow-lg" style={{ background: "rgba(16,245,135,0.1)", color: "var(--accent-green)", border: "1px solid rgba(16,245,135,0.2)" }}>
+                            <span className="w-2 h-2 rounded-full bg-[var(--accent-green)] animate-ping" />
+                            +{xpEarned} XP EARNED
+                        </div>
+                    )}
+
+                    {analyzing ? (
+                        <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)] animate-pulse">
+                            <RefreshCw size={12} className="animate-spin" />
+                            GENERATING AI SKILL INSIGHTS...
+                        </div>
+                    ) : insights && (
+                        <div className="mt-4 p-4 rounded-xl bg-white/[0.03] border border-white/10 text-left">
+                            <div className="flex items-center gap-2 mb-2">
+                                <RotateCcw size={14} className="text-[var(--accent-cyan)]" />
+                                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--accent-cyan)]">Forge Analysis</span>
+                            </div>
+                            <p className="text-sm leading-relaxed text-[var(--text-secondary)] italic">
+                                &quot;{insights.replace("Skill Insight:", "").trim()}&quot;
+                            </p>
+                        </div>
+                    )}
+                </div>
             </div>
             {wpmHistory.length > 2 && (
                 <div className="card-static p-5 rounded-xl">

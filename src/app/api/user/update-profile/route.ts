@@ -8,9 +8,9 @@ export async function POST(request: Request) {
     try {
         const session = await auth();
         if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        const { name, college, branch, year } = await request.json();
+        const { name, college, branch, year, image } = await request.json();
         if (!name?.trim()) return NextResponse.json({ error: "Name is required" }, { status: 400 });
-        await db.update(users).set({ name, college, branch, year }).where(eq(users.id, session.user.id));
+        await db.update(users).set({ name, college, branch, year, image }).where(eq(users.id, session.user.id));
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error("Update profile error:", error);

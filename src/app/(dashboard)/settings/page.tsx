@@ -6,7 +6,7 @@ import { getLevel, initials, nameToColor } from "@/lib/utils";
 
 export default function SettingsPage() {
     const { data: session, update } = useSession();
-    const [profile, setProfile] = useState({ name: "", college: "", branch: "", year: "" });
+    const [profile, setProfile] = useState({ name: "", college: "", branch: "", year: "", image: "" as string | null });
     const [passwords, setPasswords] = useState({ current: "", new: "", confirm: "" });
     const [profileMsg, setProfileMsg] = useState("");
     const [pwMsg, setPwMsg] = useState("");
@@ -18,7 +18,7 @@ export default function SettingsPage() {
 
     useEffect(() => {
         const u = session?.user as Record<string, unknown> | undefined;
-        if (u) setProfile({ name: (u.name as string) ?? "", college: (u.college as string) ?? "", branch: (u.branch as string) ?? "", year: (u.year as string) ?? "" });
+        if (u) setProfile({ name: (u.name as string) ?? "", college: (u.college as string) ?? "", branch: (u.branch as string) ?? "", year: (u.year as string) ?? "", image: (u.image as string) ?? null });
         fetch("/api/progress").then(r => r.json()).then(d => { if (d.stats) setStats(d.stats); }).catch(() => { });
     }, [session]);
 
@@ -33,6 +33,16 @@ export default function SettingsPage() {
         } catch { setProfileMsg("✗ Something went wrong"); }
         setSavingProfile(false);
         setTimeout(() => setProfileMsg(""), 3000);
+    };
+
+    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setProfile(p => ({ ...p, image: reader.result as string }));
+        };
+        reader.readAsDataURL(file);
     };
 
     const changePassword = async () => {
@@ -75,8 +85,18 @@ export default function SettingsPage() {
             {/* Profile */}
             <div className="card-static p-6 rounded-xl">
                 <div className="flex items-center gap-4 mb-5">
-                    <div className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold text-white" style={{ background: nameToColor(name) }}>
-                        {initials(name)}
+                    <div className="relative group">
+                        {profile.image ? (
+                            <img src={profile.image} alt="Profile" className="w-16 h-16 rounded-full object-cover border-2 border-[var(--accent-cyan)]" />
+                        ) : (
+                            <div className="w-16 h-16 rounded-full flex items-center justify-center text-xl font-bold text-white shadow-[var(--glow-blue)]" style={{ background: nameToColor(name) }}>
+                                {initials(name)}
+                            </div>
+                        )}
+                        <label className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+                            <span className="text-xs text-white font-medium">Edit</span>
+                            <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                        </label>
                     </div>
                     <div>
                         <div className="text-lg font-bold" style={{ fontFamily: "Inter, sans-serif" }}>{name}</div>

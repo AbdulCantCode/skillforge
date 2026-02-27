@@ -9,6 +9,7 @@ export const users = pgTable("users", {
     college: text("college").notNull().default(""),
     branch: text("branch").notNull().default(""),
     year: text("year").notNull().default("1"),
+    image: text("image"),
     totalXp: integer("total_xp").notNull().default(0),
     streakDays: integer("streak_days").notNull().default(0),
     lastActive: timestamp("last_active").defaultNow(),

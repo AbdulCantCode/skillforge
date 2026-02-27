@@ -461,6 +461,32 @@ export function getRandomTypingText(mode: string, difficulty: string): TypingTex
     return filtered[Math.floor(Math.random() * filtered.length)];
 }
 
+export function getLargeTypingText(mode: string, difficulty: string, targetLength: number = 150): TypingText {
+    const filtered = typingTexts.filter(t => t.mode === mode && t.difficulty === difficulty);
+    if (filtered.length === 0) return typingTexts[0];
+
+    let combinedText = "";
+    const shuffled = [...filtered].sort(() => Math.random() - 0.5);
+
+    // Combine multiple snippets until we reach targetLength words
+    let wordCount = 0;
+    let index = 0;
+
+    while (wordCount < targetLength && index < shuffled.length * 3) { // Allow looping back if needed
+        const snippet = shuffled[index % shuffled.length];
+        combinedText += (combinedText ? " " : "") + snippet.text;
+        wordCount = combinedText.split(/\s+/).length;
+        index++;
+    }
+
+    return {
+        id: Date.now(),
+        mode: mode as "words" | "sentences" | "code",
+        difficulty: difficulty as "Easy" | "Medium" | "Hard",
+        text: combinedText
+    };
+}
+
 export function getAptitudeQuestions(category: string, count: number): AptitudeQuestion[] {
     const filtered = aptitudeQuestions.filter(q => q.category === category);
     const shuffled = [...filtered].sort(() => Math.random() - 0.5);

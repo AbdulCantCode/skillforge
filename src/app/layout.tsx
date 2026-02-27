@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import "./globals.css";
+import AiHelper from "@/components/layout/AiHelper";
 
 export const metadata: Metadata = {
   title: "SkillForge — AI Placement Prep Platform",
@@ -18,8 +18,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>
+      <body className="relative bg-[var(--bg-primary)] min-h-screen">
+        {/* Ambient Background Glows */}
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+          <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-[var(--accent-cyan)] opacity-20 blur-[150px] rounded-full mix-blend-screen mix-blend-color-dodge"></div>
+          <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[var(--accent-purple)] opacity-20 blur-[150px] rounded-full mix-blend-screen mix-blend-color-dodge"></div>
+        </div>
+
         {children}
+        <AiHelper />
       </body>
     </html>
   );

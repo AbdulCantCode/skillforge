@@ -12,7 +12,15 @@ export async function POST(request: Request) {
 
         const { problemTitle, language, code, testResults, problemId } = await request.json();
 
-        const system = `You are an expert coding mentor. Analyze the submitted code and provide structured feedback. Be encouraging but honest. Format your response exactly like this:
+        const system = `You are an expert coding mentor. Analyze the submitted code and provide structured feedback. 
+CRITICAL: You must include a status line at the very end of your response in this exact format:
+STATUS: [ACCEPTED|PARTIAL|WRONG]
+
+- ACCEPTED: Correct, efficient, and handles edge cases.
+- PARTIAL: Logic is mostly correct but has bugs, missing edge cases, or poor efficiency.
+- WRONG: Incorrect logic, empty code, or completely fails the problem.
+
+Format your response like this:
 ## Assessment
 [One sentence overall assessment]
 
@@ -21,41 +29,52 @@ export async function POST(request: Request) {
 - [Point 2]
 
 ## Issues Found
-- [Issue 1 with explanation]
-- [Issue 2 if any]
+- [Issue 1]
+- [Issue 2]
 
 ## Optimized Approach
-[Describe a better approach or confirm theirs is optimal]
+[Describe better approach]
 
 ## Complexity
 - Time: O(?)
-- Space: O(?)`;
+- Space: O(?)
+
+STATUS: [STATUS_HERE]`;
 
         const userMsg = `Problem: ${problemTitle}
 Language: ${language}
-Test Results: ${testResults || "Not run"}
+Test Results Provided by User: ${testResults || "Not run"}
 
-Code:
+Code to Analyze:
 \`\`\`${language}
 ${code}
 \`\`\``;
 
         let feedback: string;
-        let status: "accepted" | "partial" | "wrong" = "partial";
-        let xp = 20;
+        let status: "accepted" | "partial" | "wrong" = "wrong";
+        let xp = 0;
 
         try {
             feedback = await askClaude(system, [{ role: "user", content: userMsg }]);
-            const lower = feedback.toLowerCase();
-            if (lower.includes("optimal") || lower.includes("correct") || lower.includes("well done") || lower.includes("great")) {
+
+            // Robust status extraction
+            const statusMatch = feedback.match(/STATUS:\s*(ACCEPTED|PARTIAL|WRONG)/i);
+            const extractedStatus = statusMatch ? statusMatch[1].toUpperCase() : null;
+
+            if (extractedStatus === "ACCEPTED") {
                 status = "accepted";
                 xp = 50;
-            } else if (lower.includes("incorrect") || lower.includes("wrong") || lower.includes("fails")) {
+            } else if (extractedStatus === "PARTIAL") {
+                status = "partial";
+                xp = 25;
+            } else {
                 status = "wrong";
                 xp = 0;
             }
         } catch {
-            feedback = `Unable to get AI feedback right now. Here are some helpful resources:\n- [YouTube Tutorial](https://youtube.com/results?search_query=${encodeURIComponent(problemTitle)})\n- [GeeksforGeeks](https://geeksforgeeks.org/search/?q=${encodeURIComponent(problemTitle)})\n- [LeetCode](https://leetcode.com/problemset/)`;
+            feedback = `Unable to get AI feedback right now. Please try again.`;
+            status = "wrong";
+            xp = 0;
         }
 
         await db.insert(codingSubmissions).values({

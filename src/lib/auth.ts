@@ -30,6 +30,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                         college: user.college,
                         branch: user.branch,
                         year: user.year,
+                        image: user.image,
                         totalXp: user.totalXp,
                     };
                 } catch {
@@ -47,6 +48,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 token.college = u.college;
                 token.branch = u.branch;
                 token.year = u.year;
+                token.picture = u.image as string | null | undefined;
                 token.totalXp = u.totalXp;
             }
             return token;
@@ -58,6 +60,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 su.college = token.college;
                 su.branch = token.branch;
                 su.year = token.year;
+                session.user.image = token.picture as string | null | undefined;
                 su.totalXp = token.totalXp;
             }
             return session;

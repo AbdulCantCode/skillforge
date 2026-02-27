@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { Flame, Code2, CheckSquare, Zap, Brain, MessageSquare, FileText, Video, Keyboard } from "lucide-react";
+import { Flame, Code2, CheckSquare, Zap, Brain, MessageSquare, FileText, Video, Keyboard, ChevronRight } from "lucide-react";
 import { getLevel, levelProgress, xpToNextLevel, greeting, buildWeekGrid } from "@/lib/utils";
 
 interface Activity { date: string; count: number; }
@@ -74,132 +74,196 @@ export default function DashboardPage() {
     }
 
     return (
-        <div className="space-y-6 max-w-6xl">
-            {/* Greeting */}
-            <div className="animate-fade-in-up">
-                <h2 className="text-3xl font-bold" style={{ fontFamily: "Inter, sans-serif" }}>
-                    {greeting()}, <span className="gradient-text">{firstName}</span> 👋
-                </h2>
-                <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-                    Level {level} · {toNext} XP to Level {level + 1}
-                </p>
+        <div className="space-y-8 max-w-7xl pb-10">
+            {/* Header / Greeting */}
+            <div className="animate-fade-in-up flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <h2 className="text-4xl font-black tracking-tight flex items-center gap-3">
+                        {greeting()}, <span className="bg-gradient-to-r from-[var(--accent-cyan)] to-[var(--accent-purple)] bg-clip-text text-transparent italic">{firstName}</span>
+                        <span className="text-3xl">👋</span>
+                    </h2>
+                    <p className="text-[var(--text-secondary)] font-medium mt-2 flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[var(--accent-cyan)] text-xs font-bold uppercase tracking-widest">Level {level}</span>
+                        <span className="w-1 h-1 rounded-full bg-[var(--text-muted)]"></span>
+                        <span>{toNext} XP until you reach Level {level + 1}</span>
+                    </p>
+                </div>
+                <div className="flex items-center gap-4 bg-white/5 p-2 rounded-2xl border border-white/5 backdrop-blur-sm">
+                    {statCards.map(({ value, icon: Icon, color }, i) => (
+                        i === 3 && ( // Just show streak in header for "cool" factor
+                            <div key={i} className="flex items-center gap-3 px-4 py-2">
+                                <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg" style={{ background: `${color}20`, boxShadow: `0 0 15px ${color}15` }}>
+                                    <Icon size={20} style={{ color }} />
+                                </div>
+                                <div>
+                                    <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-tighter">Current Streak</div>
+                                    <div className="text-xl font-black leading-none" style={{ color }}>{value} Days</div>
+                                </div>
+                            </div>
+                        )
+                    ))}
+                </div>
             </div>
 
-            {/* Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Main Stats Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {statCards.map(({ label, value, icon: Icon, color }, i) => (
-                    <div key={i} className={`card p-5 animate-fade-in-up stagger-${i + 1}`}>
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>{label}</span>
-                            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${color}20` }}>
-                                <Icon size={16} style={{ color }} />
+                    <div key={i} className={`card p-6 animate-fade-in-up group relative overflow-hidden stagger-${i + 1}`}>
+                        <div className="absolute -top-10 -right-10 w-32 h-32 blur-[60px] opacity-10 rounded-full transition-opacity group-hover:opacity-30" style={{ background: color }}></div>
+                        <div className="flex items-start justify-between mb-6">
+                            <span className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-[0.2em]">{label}</span>
+                            <div className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform duration-500 group-hover:rotate-12" style={{ background: `${color}15`, border: `1px solid ${color}20` }}>
+                                <Icon size={20} style={{ color }} />
                             </div>
                         </div>
-                        <div className="text-2xl font-black" style={{ fontFamily: "Inter, sans-serif", color }}>
-                            {value}
+                        <div className="flex items-baseline gap-1">
+                            <div className="text-4xl font-black tracking-tight" style={{ color: i === 0 || i === 3 ? color : "var(--text-primary)" }}>
+                                {value}
+                            </div>
+                            {i === 0 && <span className="text-xs font-bold text-[var(--text-muted)]">XP</span>}
                         </div>
                     </div>
                 ))}
             </div>
 
-            {/* XP Progress */}
-            <div className="card p-5">
-                <div className="flex items-center justify-between mb-3">
-                    <div>
-                        <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Level {level}</span>
-                        <span className="text-xs ml-2" style={{ color: "var(--text-secondary)" }}>{xp} / {level * 500} XP</span>
+            {/* Progress & Quick Actions */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* Progress Column */}
+                <div className="lg:col-span-2 space-y-8">
+                    {/* XP Progress Card */}
+                    <div className="card p-8 bg-gradient-to-br from-white/[0.03] to-transparent">
+                        <div className="flex items-center justify-between mb-6">
+                            <h3 className="text-lg font-black tracking-tight flex items-center gap-2">
+                                <Zap size={20} className="text-[var(--accent-cyan)]" />
+                                Growth Track
+                            </h3>
+                            <button className="text-xs font-bold text-[var(--accent-cyan)] hover:opacity-80 underline underline-offset-4">View Rank</button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-3xl font-black text-white">{xp.toLocaleString()}</span>
+                                    <span className="text-sm font-bold text-[var(--text-muted)]">/ {(level * 500).toLocaleString()} XP Total</span>
+                                </div>
+                                <span className="text-xs font-black text-[var(--accent-green)] italic">
+                                    +{(progress).toFixed(0)}% DONE
+                                </span>
+                            </div>
+
+                            <div className="h-4 rounded-full bg-white/5 border border-white/10 p-1 relative overflow-hidden group">
+                                <div className="h-full rounded-full transition-all duration-1000 ease-out relative shadow-[0_0_15px_rgba(34,211,238,0.3)]"
+                                    style={{
+                                        width: `${progress}%`,
+                                        background: "linear-gradient(90deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple))"
+                                    }}>
+                                    <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] animate-shimmer" style={{ backgroundSize: '1000% 100%' }}></div>
+                                </div>
+                            </div>
+                            <p className="text-[11px] font-bold text-[var(--text-muted)] text-right uppercase tracking-widest">{toNext} XP until next rank</p>
+                        </div>
                     </div>
-                    <span className="text-xs px-2 py-1 rounded-full" style={{ background: "rgba(0,212,255,0.1)", color: "var(--accent-cyan)" }}>
-                        {toNext} XP to Level {level + 1}
-                    </span>
+
+                    {/* Activity Feed / Grid */}
+                    <div className="card p-8 group">
+                        <div className="flex items-center justify-between mb-8">
+                            <h3 className="text-lg font-black tracking-tight flex items-center gap-2">
+                                <Keyboard size={20} className="text-[var(--accent-purple)]" />
+                                Contribution Pulse
+                            </h3>
+                            <div className="flex items-center gap-2 text-[10px] font-bold text-[var(--text-muted)] italic">
+                                <span>Quiet</span>
+                                <div className="flex gap-1">
+                                    {[0, 1, 2, 3, 4].map(l => <div key={l} className={`w-3 h-3 rounded-sm activity-cell level-${l}`} />)}
+                                </div>
+                                <span>Active</span>
+                            </div>
+                        </div>
+
+                        <div className="overflow-x-auto pb-4 scrollbar-hide">
+                            <div className="flex gap-1 relative justify-between">
+                                {weeks.map((week, wi) => (
+                                    <div key={wi} className="flex flex-col gap-1">
+                                        {week.map((day) => {
+                                            const count = activityMap.get(day) ?? 0;
+                                            return (
+                                                <div
+                                                    key={day}
+                                                    className={`activity-cell level-${getCellLevel(count)} w-3.5 h-3.5 sm:w-4 sm:h-4`}
+                                                    onMouseEnter={(e) => setTooltip({ date: day, count, x: e.clientX, y: e.clientY })}
+                                                    onMouseLeave={() => setTooltip(null)}
+                                                />
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div className="h-2.5 rounded-full" style={{ background: "var(--border)" }}>
-                    <div className="h-full rounded-full transition-all duration-700"
-                        style={{ width: `${progress}%`, background: "linear-gradient(90deg, var(--accent-cyan), var(--accent-green))" }} />
+
+                {/* Right Column: Quick Actions & Recent */}
+                <div className="space-y-8">
+                    <div className="space-y-4">
+                        <h3 className="text-xs font-black text-[var(--text-muted)] uppercase tracking-[0.3em]">Mastery Paths</h3>
+                        <div className="grid grid-cols-1 gap-3">
+                            {quickActions.map(({ href, icon: Icon, label, desc, color }) => (
+                                <Link key={href} href={href} className="card p-4 flex items-center gap-4 group/action hover:scale-[1.02] transition-transform no-underline">
+                                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 transition-all duration-300 group-hover/action:shadow-lg"
+                                        style={{ background: `${color}15`, border: `1px solid ${color}20`, boxShadow: `0 0 10px ${color}05` }}>
+                                        <Icon size={22} style={{ color }} />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <div className="text-sm font-black text-[var(--text-primary)] group-hover/action:text-[var(--accent-cyan)] transition-colors">{label}</div>
+                                        <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-tight opacity-70">{desc}</div>
+                                    </div>
+                                    <ChevronRight size={16} className="ml-auto text-[var(--text-muted)] group-hover/action:text-[var(--text-primary)] group-hover/action:translate-x-1 transition-all" />
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {/* Activity Graph */}
-            <div className="card p-5">
-                <h3 className="text-sm font-semibold mb-4" style={{ color: "var(--text-primary)" }}>Activity — Last 52 Weeks</h3>
-                <div className="overflow-x-auto">
-                    <div className="flex gap-1 relative">
-                        {weeks.map((week, wi) => (
-                            <div key={wi} className="flex flex-col gap-1">
-                                {week.map((day) => {
-                                    const count = activityMap.get(day) ?? 0;
-                                    return (
-                                        <div
-                                            key={day}
-                                            className={`activity-cell level-${getCellLevel(count)}`}
-                                            onMouseEnter={(e) => setTooltip({ date: day, count, x: e.clientX, y: e.clientY })}
-                                            onMouseLeave={() => setTooltip(null)}
-                                        />
-                                    );
-                                })}
+            {/* Recent Activity Section */}
+            {recent.length > 0 && (
+                <div className="card p-8">
+                    <h3 className="text-lg font-black tracking-tight mb-8">Pulse Feed</h3>
+                    <div className="space-y-4">
+                        {recent.map((item) => (
+                            <div key={item.title + item.date} className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:bg-white/5 transition-colors group/item">
+                                <div className="flex items-center gap-4">
+                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black transition-transform group-hover/item:scale-110"
+                                        style={{ background: item.status === "accepted" ? "rgba(74,222,128,0.1)" : "rgba(34,211,238,0.1)", color: item.status === "accepted" ? "var(--accent-green)" : "var(--accent-cyan)", border: `1px solid ${item.status === "accepted" ? "rgba(74,222,128,0.2)" : "rgba(34,211,238,0.2)"}` }}>
+                                        {item.type === "coding" ? <Code2 size={16} /> : item.type === "typing" ? <Keyboard size={16} /> : <Brain size={16} />}
+                                    </div>
+                                    <div>
+                                        <div className="text-sm font-black text-white uppercase tracking-tight">{item.title}</div>
+                                        <div className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest">{item.date ? new Date(item.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ""}</div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                    <span className={`text-[10px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border ${item.status === 'accepted' ? 'border-green-500/30 text-green-400 bg-green-500/5' : 'border-cyan-500/30 text-cyan-400 bg-cyan-500/5'}`}>
+                                        {item.status}
+                                    </span>
+                                    {item.xp > 0 && (
+                                        <span className="text-sm font-black text-[var(--accent-green)] tabular-nums">
+                                            +{item.xp} XP
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                         ))}
                     </div>
-                </div>
-                <div className="flex items-center gap-1.5 mt-3 text-xs" style={{ color: "var(--text-muted)" }}>
-                    <span>Less</span>
-                    {[0, 1, 2, 3, 4].map(l => <div key={l} className={`activity-cell level-${l}`} />)}
-                    <span>More</span>
-                </div>
-            </div>
-
-            {/* Tooltip */}
-            {tooltip && (
-                <div className="fixed z-50 px-2.5 py-1.5 rounded-lg text-xs pointer-events-none"
-                    style={{ left: tooltip.x + 8, top: tooltip.y - 32, background: "var(--card-bg)", border: "1px solid var(--border)", color: "var(--text-primary)" }}>
-                    {tooltip.date}: {tooltip.count} activities
                 </div>
             )}
 
-            {/* Quick Actions */}
-            <div>
-                <h3 className="text-sm font-semibold mb-3" style={{ color: "var(--text-secondary)" }}>QUICK ACTIONS</h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {quickActions.map(({ href, icon: Icon, label, desc, color }) => (
-                        <Link key={href} href={href} className="card p-4 flex items-center gap-3 no-underline">
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                                style={{ background: `${color}18` }}>
-                                <Icon size={20} style={{ color }} />
-                            </div>
-                            <div>
-                                <div className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>{label}</div>
-                                <div className="text-xs" style={{ color: "var(--text-secondary)" }}>{desc}</div>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-            </div>
-
-            {/* Recent Activity */}
-            {recent.length > 0 && (
-                <div className="card p-5">
-                    <h3 className="text-sm font-semibold mb-4" style={{ color: "var(--text-primary)" }}>Recent Activity</h3>
-                    <div className="space-y-3">
-                        {recent.map((item, i) => (
-                            <div key={i} className="flex items-center justify-between py-2 border-b last:border-0" style={{ borderColor: "var(--border)" }}>
-                                <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold"
-                                        style={{ background: item.status === "accepted" ? "rgba(16,245,135,0.15)" : "rgba(0,212,255,0.1)", color: item.status === "accepted" ? "var(--accent-green)" : "var(--accent-cyan)" }}>
-                                        {item.type === "coding" ? "C" : item.type === "typing" ? "T" : "A"}
-                                    </div>
-                                    <div>
-                                        <div className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{item.title}</div>
-                                        <div className="text-xs" style={{ color: "var(--text-muted)" }}>{item.date ? new Date(item.date).toLocaleDateString() : ""}</div>
-                                    </div>
-                                </div>
-                                {item.xp > 0 && (
-                                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ background: "rgba(16,245,135,0.15)", color: "var(--accent-green)" }}>
-                                        +{item.xp} XP
-                                    </span>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+            {/* Tooltip Overlay */}
+            {tooltip && (
+                <div className="fixed z-[100] px-4 py-2 rounded-xl text-xs font-bold pointer-events-none shadow-2xl glass animate-fade-in-up"
+                    style={{ left: tooltip.x + 12, top: tooltip.y - 48, borderColor: "var(--border-hover)" }}>
+                    <div className="text-[var(--accent-cyan)] mb-0.5">{new Date(tooltip.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</div>
+                    <div className="text-white">{tooltip.count} Activities Completed</div>
                 </div>
             )}
         </div>
